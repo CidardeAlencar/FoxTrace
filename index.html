@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Foxtrace — QA Shadow</title>
+  <link rel="icon" type="image/png" href="assets/foxtrace-logo.png"/>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Manrope:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <!-- Cover stylesheet (independent from the dashboard's styles.css) -->
+  <link rel="stylesheet" href="home.css"/>
+</head>
+<body>
+  <div class="glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <a class="brand" href="index.html">
+      <span class="brand-plate">
+        <img src="assets/foxtrace-logo.png" alt=""/>
+      </span>
+      <span class="brand-name">Foxtrace</span>
+    </a>
+    <span class="topbar-tag">Internal QA Shadow</span>
+  </header>
+
+  <main class="hero">
+    <section class="hero-copy">
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>QA Shadow</p>
+      <h1 class="hero-title">Spot patterns,<br/>not just bugs.</h1>
+      <p class="hero-lead">Analyze your team's review work: weekly trends, recurring root causes and, soon, the real-time pulse.</p>
+
+      <nav class="tools" aria-label="Tools">
+        <a class="tool tool--primary" href="dashboard.html">
+          <span class="tool-top">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+            <svg class="tool-arrow" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+          </span>
+          <span class="tool-text">
+            <span class="tool-title">Weekly Report</span>
+            <span class="tool-desc">Upload your CSV and analyze the week</span>
+          </span>
+        </a>
+
+        <a class="tool tool--ghost" href="realtime.html">
+          <span class="tool-top">
+            <span class="live"><span class="live-dot" aria-hidden="true"></span>LIVE</span>
+            <span class="badge">Coming soon</span>
+          </span>
+          <span class="tool-text">
+            <span class="tool-title">Real Time</span>
+            <span class="tool-desc">Live team monitoring</span>
+          </span>
+        </a>
+      </nav>
+    </section>
+
+    <section class="hero-visual" aria-label="Foxtrace identity">
+      <div class="orbit orbit--outer" aria-hidden="true"></div>
+      <div class="orbit orbit--inner" aria-hidden="true"></div>
+      <span class="spark spark--top" aria-hidden="true"></span>
+      <span class="spark spark--right" aria-hidden="true"></span>
+      <span class="spark spark--left" aria-hidden="true"></span>
+      <div class="logo-plate">
+        <img src="assets/foxtrace-logo.png" alt="Foxtrace logo"/>
+      </div>
+      <div class="trace-chip">
+        <svg aria-hidden="true" width="64" height="16" viewBox="0 0 64 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1 9h10l3-6 5 11 4-8 3 3h37"/></svg>
+        trace · patterns · trends
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>© 2026 Foxtrace · QA Shadow</span>
+  </footer>
+</body>
+</html>
