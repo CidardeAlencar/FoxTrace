@@ -184,7 +184,7 @@ img { display: block; max-width: 100%; }
 .tool--primary .tool-desc { color: #F3E6FF; }
 
 .tool--ghost {
-  background: var(--surface);
+  background: linear-gradient(135deg, var(--accent-ring), transparent 75%), var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
 }
