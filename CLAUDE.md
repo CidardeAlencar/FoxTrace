@@ -32,7 +32,7 @@ Three files contain the entire application:
 | Team Analysis | `renderTeam()` |
 | Analytics | `renderAnalytics()` (in `app.js`) |
 | Guidelines | static HTML only |
-| Case Log | `renderCases()` → `filterCases()` |
+| Case Log | `renderCases()` → `filterCases()` → `renderCasePage()` (100 rows per page; search is debounced and uses a per-row lowercase index) |
 | Import Data | file input listener |
 
 ### Key design decisions
@@ -66,3 +66,9 @@ Semicolon-delimited (`;`), first row is headers. Key columns:
 - `QA Fix Comment` — fix response (used by `resolveFixStatus`)
 - `QA Completed by:` or `QA Completed by` — QA shadow name
 - `Type` or `Case Type` — normalized to `LP`, `Posting`, or `Unknown`
+
+### Performance notes
+
+- `parseMDY()` and `getPeriodKey()` are memoized; analytics charts group rows by period with `periodRows(rows, field, gran, period)` (one pass, cached per array). Do not go back to `DATA.filter(x => getPeriodKey(...) === p)` inside a loop over periods.
+- The Case Log renders only the current page; `CASE_LOG_ROWS` keeps every filtered row so Excel export is unchanged.
+- Realtime caching (CDN + IndexedDB) is described in `REALTIME.md`.

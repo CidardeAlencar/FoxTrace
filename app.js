@@ -79,11 +79,21 @@ function normalizeDate(str) {
   return `${parseInt(m, 10)}/${parseInt(d, 10)}/${yy}`;
 }
 
-// Convierte m/d/yy o m/d/yyyy a un objeto Date, sin importar el largo del año
+// Convierte m/d/yy o m/d/yyyy a un objeto Date, sin importar el largo del año.
+// Memoizado: la data tiene pocos cientos de fechas distintas pero se parsean miles de veces.
+// Se cachea el timestamp y se devuelve un Date nuevo para que nadie mute el valor cacheado.
+const _mdyCache = new Map();
 function parseMDY(str) {
-  const [m, d, y] = String(str).trim().split(' ')[0].split('/');
-  const year = y && y.length === 4 ? +y : 2000 + +y;
-  return new Date(year, +m - 1, +d);   // fecha LOCAL (no UTC) para que el día de la semana sea correcto
+  const key = String(str);
+  let ts = _mdyCache.get(key);
+  if (ts === undefined) {
+    const [m, d, y] = key.trim().split(' ')[0].split('/');
+    const year = y && y.length === 4 ? +y : 2000 + +y;
+    ts = new Date(year, +m - 1, +d).getTime();   // fecha LOCAL (no UTC) para que el día de la semana sea correcto
+    if (_mdyCache.size > 5000) _mdyCache.clear();
+    _mdyCache.set(key, ts);
+  }
+  return new Date(ts);
 }
 
 function getDays() {
@@ -1316,15 +1326,9 @@ function filterCases() {
     rows = rows.filter(x => activeFilters.type.includes(x.type));
   }
 
-  // ── Text search ──
+  // ── Text search ── (usa un índice en minúsculas por fila en vez de 5 toLowerCase() por fila y tecla)
   if (search) {
-    rows = rows.filter(r =>
-      r.owner.toLowerCase().includes(search)       ||
-      r.task_id.toLowerCase().includes(search)     ||
-      r.summary.toLowerCase().includes(search)     ||
-      r.fix_comment.toLowerCase().includes(search) ||
-      r.qa_by.toLowerCase().includes(search)
-    );
+    rows = rows.filter(r => caseSearchText(r).includes(search));
   }
 
   const hasActiveFilters = activeFilters.dateCompletedFrom || activeFilters.dateFrom ||
@@ -1333,15 +1337,86 @@ function filterCases() {
                         activeFilters.type.length;
   const filterLabel = hasActiveFilters ? ' (filtered)' : '';
 
-  // Keep the visible rows so exportCaseLogExcel() exports exactly what the table shows
+  // Keep ALL filtered rows so exportCaseLogExcel() exports the full filtered result (not only the visible page)
   CASE_LOG_ROWS = rows;
+  casePage = 0;
 
   document.getElementById('case-count-label').textContent =
     `${rows.length} cases${filterLabel}${search ? ` matching "${search}"` : ''}`;
 
+  renderCasePage();
+}
+
+// ─────────────────────────────────────────────────────────────
+// CASE LOG — PAGINATION & SEARCH
+// Pintar las ~17k filas de una vez creaba ~290k nodos en el DOM: abrir el Log tardaba ~4 s
+// y dejaba lenta toda la página. Ahora solo se pinta la página visible.
+// ─────────────────────────────────────────────────────────────
+const CASE_PAGE_SIZE = 100;
+let casePage = 0;
+
+// Texto de búsqueda por fila (minúsculas), calculado una sola vez por fila.
+// El separador \u0001 evita coincidencias que crucen dos campos distintos (mismo comportamiento que antes).
+const _caseSearchIndex = new WeakMap();
+function caseSearchText(r) {
+  let s = _caseSearchIndex.get(r);
+  if (s === undefined) {
+    s = [r.owner, r.task_id, r.summary, r.fix_comment, r.qa_by].map(v => String(v || '').toLowerCase()).join('\u0001');
+    _caseSearchIndex.set(r, s);
+  }
+  return s;
+}
+
+// Debounce del buscador: filtra 200 ms después de la última tecla en vez de en cada tecla.
+let _caseSearchTimer = null;
+function onCaseSearchInput() {
+  clearTimeout(_caseSearchTimer);
+  _caseSearchTimer = setTimeout(filterCases, 200);
+}
+
+function goToCasePage(page) {
+  const pages = Math.max(1, Math.ceil(CASE_LOG_ROWS.length / CASE_PAGE_SIZE));
+  casePage = Math.min(Math.max(0, page), pages - 1);
+  renderCasePage();
+  document.getElementById('case-table')?.scrollIntoView({ block: 'start', behavior: 'auto' });
+}
+
+function ensureCasePager() {
+  let pager = document.getElementById('case-pager');
+  if (!pager) {
+    const table = document.getElementById('case-table');
+    if (!table) return null;
+    pager = document.createElement('div');
+    pager.id = 'case-pager';
+    pager.className = 'case-pager';
+    (table.closest('.scroll-x') || table).insertAdjacentElement('afterend', pager);
+  }
+  return pager;
+}
+
+function renderCasePage() {
+  const rows  = CASE_LOG_ROWS;
+  const pages = Math.max(1, Math.ceil(rows.length / CASE_PAGE_SIZE));
+  if (casePage > pages - 1) casePage = pages - 1;
+  const start = casePage * CASE_PAGE_SIZE;
+  const pageRows = rows.slice(start, start + CASE_PAGE_SIZE);
+
+  const pager = ensureCasePager();
+  if (pager) {
+    pager.innerHTML = rows.length <= CASE_PAGE_SIZE ? '' : `
+      <span class="case-pager-info">Showing ${(start + 1).toLocaleString()}–${(start + pageRows.length).toLocaleString()} of ${rows.length.toLocaleString()}</span>
+      <span class="case-pager-nav">
+        <button class="btn btn-outline" onclick="goToCasePage(0)" ${casePage === 0 ? 'disabled' : ''} title="First page">«</button>
+        <button class="btn btn-outline" onclick="goToCasePage(${casePage - 1})" ${casePage === 0 ? 'disabled' : ''} title="Previous page">‹ Prev</button>
+        <span class="case-pager-page">Page ${casePage + 1} of ${pages}</span>
+        <button class="btn btn-outline" onclick="goToCasePage(${casePage + 1})" ${casePage >= pages - 1 ? 'disabled' : ''} title="Next page">Next ›</button>
+        <button class="btn btn-outline" onclick="goToCasePage(${pages - 1})" ${casePage >= pages - 1 ? 'disabled' : ''} title="Last page">»</button>
+      </span>`;
+  }
+
   document.getElementById('case-tbody').innerHTML = rows.length === 0
     ? `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:32px;font-size:.82rem;">No cases match your filters.</td></tr>`
-    : rows.map(r => `
+    : pageRows.map(r => `
       <tr>
         <td style="font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted);white-space:nowrap">${r.completed_date || '—'}</td>
         <td style="font-family:'Space Mono',monospace;font-size:.72rem;color:var(--muted);white-space:nowrap">${r.day}</td>
@@ -2289,8 +2364,42 @@ function _rateTipHtml(pd) {
   return `<div class="ct-period">${pd.label}</div><div class="ct-row"><span class="ct-name">Error rate</span><span class="ct-val" style="color:${col}">${pd.rate}%</span></div><div class="ct-row"><span class="ct-name">Errors</span><span class="ct-val">${pd.errs} / ${pd.total}</span></div>`;
 }
 
+// getPeriodKey se llama una vez por fila y por periodo; se memoiza por (granularidad, fecha).
+const _periodKeyCache = new Map();
 function getPeriodKey(dayStr, gran) {
   if (!dayStr) return '';
+  const cacheKey = gran + '|' + dayStr;
+  let key = _periodKeyCache.get(cacheKey);
+  if (key === undefined) {
+    key = _computePeriodKey(dayStr, gran);
+    if (_periodKeyCache.size > 20000) _periodKeyCache.clear();
+    _periodKeyCache.set(cacheKey, key);
+  }
+  return key;
+}
+
+// Agrupa filas por periodo en UNA sola pasada (antes: DATA.filter por cada periodo → O(periodos × filas)).
+// El resultado se cachea por arreglo + campo + granularidad, así varias consultas sobre el mismo arreglo no recorren de nuevo.
+const _periodGroupCache = new WeakMap();
+function periodRows(rows, field, gran, period) {
+  let byField = _periodGroupCache.get(rows);
+  if (!byField) { byField = new Map(); _periodGroupCache.set(rows, byField); }
+  const cacheKey = field + '|' + gran;
+  let groups = byField.get(cacheKey);
+  if (!groups) {
+    groups = new Map();
+    for (const row of rows) {
+      const k = getPeriodKey(row[field], gran);
+      let list = groups.get(k);
+      if (!list) { list = []; groups.set(k, list); }
+      list.push(row);
+    }
+    byField.set(cacheKey, groups);
+  }
+  return groups.get(period) || [];
+}
+
+function _computePeriodKey(dayStr, gran) {
   if (dayStr.split('/').length !== 3) return dayStr;
   const date = parseMDY(dayStr);
   if (gran === 'day')   return dayStr;
@@ -2430,7 +2539,7 @@ function renderVolChart() {
   const dataLookup = new Map();
   actualPeriods.forEach(p => {
     const key   = gran === 'day' ? toCanon(p) : p;
-    const cases = DATA.filter(x => getPeriodKey(x.day, gran) === p);
+    const cases = periodRows(DATA, 'day', gran, p);
     dataLookup.set(key, {
       label:       gran === 'day' ? toCanon(p).slice(0, 5) : formatPeriodKey(p, gran),
       total:       cases.length,
@@ -2597,7 +2706,7 @@ function renderCompletedChart() {
   const dataLookup = new Map();
   actualPeriods.forEach(p => {
     const key   = gran === 'day' ? toCanon(p) : p;
-    const cases = datedCases.filter(x => getPeriodKey(x.completed_date, gran) === p);
+    const cases = periodRows(datedCases, 'completed_date', gran, p);
     dataLookup.set(key, {
       label:       gran === 'day' ? toCanon(p).slice(0, 5) : formatPeriodKey(p, gran),
       total:       cases.length,
@@ -2874,7 +2983,7 @@ function renderMemberErrorChart(opts = {}) {
   const dataLookup = new Map();
   actualPeriods.forEach(p => {
     const key   = gran === 'day' ? toCanon(p) : p;
-    const cases = datedCases.filter(x => getPeriodKey(x.completed_date, gran) === p);
+    const cases = periodRows(datedCases, 'completed_date', gran, p);
     const passed      = count(cases, x => x.status === 'Passed');
     const opportunity = count(cases, x => x.status === 'Opportunity');
     const failed      = count(cases, x => x.status === 'Failed');
@@ -3053,7 +3162,7 @@ function renderMemberReviewerChart() {
 
   const allDataPeriods = getSortedPeriods(gran);
   const actualPeriods  = allDataPeriods.filter(p =>
-    reviewed.some(x => getPeriodKey(x.day, gran) === p)
+    periodRows(reviewed, 'day', gran, p).length > 0
   );
 
   const periods = (gran === 'day' && allDataPeriods.length >= 2)
@@ -3065,7 +3174,7 @@ function renderMemberReviewerChart() {
   const dataLookup = new Map();
   actualPeriods.forEach(p => {
     const key   = gran === 'day' ? toCanon(p) : p;
-    const cases = reviewed.filter(x => getPeriodKey(x.day, gran) === p);
+    const cases = periodRows(reviewed, 'day', gran, p);
     dataLookup.set(key, {
       label:       gran === 'day' ? toCanon(p).slice(0, 5) : formatPeriodKey(p, gran),
       total:       cases.length,
@@ -3225,7 +3334,7 @@ function renderErrTeamStats() {
     });
 
   const rates = actualPeriods.map(p => {
-    const cases = datedCases.filter(x => getPeriodKey(x.completed_date, gran) === p);
+    const cases = periodRows(datedCases, 'completed_date', gran, p);
     return cases.length > 0 ? count(cases, x => x.status === 'Failed' || x.status === 'Critical') / cases.length * 100 : 0;
   });
 
@@ -3318,7 +3427,7 @@ function renderErrTeamChart() {
   const dataLookup = new Map();
   actualPeriods.forEach(p => {
     const key   = gran === 'day' ? toCanon(p) : p;
-    const cases = datedCases.filter(x => getPeriodKey(x.completed_date, gran) === p);
+    const cases = periodRows(datedCases, 'completed_date', gran, p);
     const passed = count(cases, x => x.status === 'Passed');
     const opportunity = count(cases, x => x.status === 'Opportunity');
     const failed  = count(cases, x => x.status === 'Failed');
@@ -3496,7 +3605,7 @@ function renderErrMemberStats() {
 
   // Compute error rate per period for linear regression
   const rates = periods.map(p => {
-    const cases = datedCases.filter(x => getPeriodKey(x.completed_date, gran) === p);
+    const cases = periodRows(datedCases, 'completed_date', gran, p);
     return cases.length > 0 ? count(cases, x => x.status === 'Failed' || x.status === 'Critical') / cases.length * 100 : 0;
   });
 
