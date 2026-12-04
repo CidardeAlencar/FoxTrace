@@ -661,6 +661,15 @@ input[type="file"] { display: none; }
 .btn-accent:hover   { opacity: .85; }
 .btn-outline        { background: transparent; border: 1px solid var(--border); color: var(--text); }
 .btn-outline:hover  { border-color: var(--accent); color: var(--accent); }
+.btn:disabled, .btn:disabled:hover { opacity: .35; cursor: default; border-color: var(--border); color: var(--text); }
+
+/* ── CASE LOG PAGER ── */
+.case-pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.case-pager:empty { display: none; }
+.case-pager-info, .case-pager-page { font-family: 'Space Mono', monospace; font-size: .72rem; color: var(--muted); }
+.case-pager-nav { display: flex; align-items: center; gap: 6px; }
+.case-pager-nav .btn { padding: 6px 12px; font-size: .72rem; }
+.case-pager-page { padding: 0 6px; }
 
 /* ── REPORT BOX ── */
 .report-box {
